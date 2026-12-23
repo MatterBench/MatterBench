@@ -637,6 +637,18 @@ def build_index_html(template_html: pathlib.Path) -> str:
 
     <!-- Analytical Panels -->
     <div class="charts-grid">
+      <div class="glass-card" style="margin-bottom:0;" onmousemove="cardMouse(event, this)">
+        <div class="card-toolbar" style="padding:14px 20px;">
+          <div class="card-title">Scores by Category</div>
+          <div class="mini-seg" id="cap-mode-seg">
+            <button class="active" data-cmode="activities">Research Activities (T1–T8)</button>
+            <button data-cmode="materials">Material Systems (M1–M11)</button>
+            <button data-cmode="bars">Bar Breakdown</button>
+          </div>
+        </div>
+        <div class="chart-body" id="capability-chart"></div>
+      </div>
+
       <div class="glass-card pareto-card" style="margin-bottom:0;" onmousemove="cardMouse(event, this)">
         <div class="card-toolbar" style="padding:14px 20px;">
           <div class="card-title" id="pareto-card-title">Pass Rate vs. Solve Time</div>
@@ -652,18 +664,6 @@ def build_index_html(template_html: pathlib.Path) -> str:
           </div>
           <div id="pareto-legend" class="pareto-ledger"></div>
         </div>
-      </div>
-
-      <div class="glass-card" style="margin-bottom:0;" onmousemove="cardMouse(event, this)">
-        <div class="card-toolbar" style="padding:14px 20px;">
-          <div class="card-title">Scores by Category</div>
-          <div class="mini-seg" id="cap-mode-seg">
-            <button class="active" data-cmode="activities">Research Activities (T1–T8)</button>
-            <button data-cmode="materials">Material Systems (M1–M11)</button>
-            <button data-cmode="bars">Bar Breakdown</button>
-          </div>
-        </div>
-        <div class="chart-body" id="capability-chart"></div>
       </div>
     </div>
   </div>
@@ -1412,17 +1412,41 @@ function renderPlannedRowsHtml(existingBaseModels) {{
   }}).join("");
 }}
 
+const TAX_SHORT_LABELS = {{
+  M1: "Inorg.",
+  M2: "Complex",
+  M3: "Orgmet.",
+  M4: "Organic",
+  M5: "Polymer",
+  M6: "Bio",
+  M7: "Inorg. S",
+  M8: "Org. S",
+  M9: "M–O Sol.",
+  M10: "Hybrid",
+  M11: "Unspec.",
+  T1: "Prediction",
+  T2: "Design",
+  T3: "Prep.",
+  T4: "Analysis",
+  T5: "Mechanism",
+  T6: "Struct-Prop",
+  T7: "Iterative",
+  T8: "Service",
+}};
+
 function renderCapabilityMatrix(profiles, items, label) {{
+  const isDense = items.length >= 10;
   const cols = [
     {{
-      title: "Overall 0/1",
+      title: "Overall",
       subTitle: `All ${{STATE.total_tasks}}`,
+      fullTitle: `Overall 0/1 across all ${{STATE.total_tasks}} tasks`,
       val: p => {{ const s = scopedProfileStats(p, "all"); return s ? s.meanScore : null; }},
       sub: p => {{ const s = scopedProfileStats(p, "all"); return s ? `${{s.fullCountLabel}}/${{s.n}}` : "—"; }},
     }},
     ...items.map(it => ({{
       title: it.code,
-      subTitle: `${{it.name.split(" ")[0]}} · ${{it.all_count}}`,
+      subTitle: `${{TAX_SHORT_LABELS[it.code] || it.name.split(" ")[0]}} · ${{it.all_count}}`,
       fullTitle: `${{it.code}}: ${{it.name}} (${{fmtTasks(it.all_count)}}, multi-label)`,
       val: p => {{ const s = scopedProfileStats(p, it.code); return s ? s.meanScore : null; }},
       sub: p => {{ const s = scopedProfileStats(p, it.code); return s ? `${{s.fullCountLabel}}/${{s.n}}` : "—"; }},
@@ -1432,13 +1456,14 @@ function renderCapabilityMatrix(profiles, items, label) {{
     const vs = profiles.map(p => c.val(p)).filter(v => v !== null && v !== undefined);
     return vs.length ? Math.max(...vs) : -1;
   }});
+  const modelColW = isDense ? "158px" : "180px";
 
   return `
     <div class="cap-matrix-wrap">
-      <table class="cap-matrix">
+      <table class="cap-matrix ${{isDense ? 'cap-matrix-dense' : ''}}">
         <thead>
           <tr>
-            <th style="min-width:155px;">Model<span class="th-pi">Harness · Effort</span></th>
+            <th style="width:${{modelColW}};">Model<span class="th-pi">Harness · Effort</span></th>
             ${{cols.map(c => `<th title="${{esc(c.fullTitle || c.title)}}">${{esc(c.title)}}<span class="th-pi">${{esc(c.subTitle)}}</span></th>`).join("")}}
           </tr>
         </thead>
@@ -1446,11 +1471,11 @@ function renderCapabilityMatrix(profiles, items, label) {{
           ${{profiles.map(p => `
             <tr>
               <td class="cap-model-td">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <span class="vendor-avatar" style="width:26px;height:26px;">${{vendorLogoSvg(p.vendor_key, 14)}}</span>
-                  <div>
-                    <div class="serif" style="font-weight:600;font-size:13.5px;color:var(--ink);">${{esc(p.base_model)}}</div>
-                    <div class="mono" style="font-size:10px;color:var(--ink-muted);">@${{esc(fmtHarness(p.harness))}} · ${{esc(p.effort.toUpperCase())}}</div>
+                <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+                  <span class="vendor-avatar" style="width:24px;height:24px;">${{vendorLogoSvg(p.vendor_key, 13)}}</span>
+                  <div style="min-width:0;overflow:hidden;">
+                    <div class="serif" style="font-weight:600;font-size:${{isDense ? '12.5px' : '13.5px'}};color:var(--ink);overflow:hidden;text-overflow:ellipsis;">${{esc(p.base_model)}}</div>
+                    <div class="mono" style="font-size:${{isDense ? '9.2px' : '10px'}};color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;">@${{esc(fmtHarness(p.harness))}} · ${{esc(p.effort.toUpperCase())}}</div>
                   </div>
                 </div>
               </td>
@@ -1460,7 +1485,7 @@ function renderCapabilityMatrix(profiles, items, label) {{
                 const isBest = hasV && colMax[ci] > 0 && Math.abs(v - colMax[ci]) < 0.05;
                 const bg = heatCellBg(v);
                 return `
-                  <td class="cap-heat-cell ${{isBest ? 'is-best' : ''}}" style="background:${{bg}};">
+                  <td class="cap-heat-cell ${{isBest ? 'is-best' : ''}}" style="background:${{bg}};" title="${{esc(p.base_model)}} · ${{esc(c.fullTitle || c.title)}}: ${{hasV ? v.toFixed(1) + '%' : '—'}} (${{esc(c.sub(p))}})">
                     <div class="heat-top">
                       <span class="heat-score">${{hasV ? `${{v.toFixed(1)}}%` : "—"}}</span>
                       ${{isBest ? `<span class="heat-crown" title="Highest pass rate in column">★</span>` : ""}}
@@ -1487,7 +1512,13 @@ function renderCapabilityMatrix(profiles, items, label) {{
 
 function renderCapabilityChart() {{
   const wrap = document.getElementById("capability-chart");
-  const topProfiles = (STATE.profiles || []).slice(0, 7);
+  const topProfiles = (STATE.profiles || []).slice().sort((a, b) => {{
+    const sa = scopedProfileStats(a, "all");
+    const sb = scopedProfileStats(b, "all");
+    const va = sa ? sa.meanScore : -1;
+    const vb = sb ? sb.meanScore : -1;
+    return vb - va || (b.evaluated_count || 0) - (a.evaluated_count || 0);
+  }});
   if (!topProfiles.length) {{
     wrap.innerHTML = `<div style="padding:24px;color:var(--ink-muted);text-align:center;">No completed runs yet.</div>`;
     return;
@@ -1505,7 +1536,7 @@ function renderCapabilityChart() {{
   }}
 
   const items = TAX_AXIS === "materials" ? mats : acts;
-  wrap.innerHTML = items.map(it => {{
+  wrap.innerHTML = `<div class="cap-bars-grid">` + items.map(it => {{
     const vals = topProfiles.map(p => {{
       const s = scopedProfileStats(p, it.code);
       return {{ p, v: s ? s.meanScore : null, s }};
@@ -1518,7 +1549,7 @@ function renderCapabilityChart() {{
       const isTop = vals.length > 1 && maxV > 0 && Math.abs(v - maxV) < 0.05;
       return `
         <div class="sf-bar-line">
-          <span style="display:inline-flex;align-items:center;gap:6px;width:158px;flex-shrink:0;">
+          <span style="display:inline-flex;align-items:center;gap:6px;width:152px;flex-shrink:0;">
             ${{vendorLogoSvg(p.vendor_key, 12)}}
             <span class="mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:${{isTop ? '700' : '400'}};color:${{isTop ? 'var(--ink)' : 'var(--ink-muted)'}};">${{esc(p.base_model)}}</span>
           </span>
@@ -1537,7 +1568,7 @@ function renderCapabilityChart() {{
         </div>
         <div>${{lines || `<span style="font-size:11.5px;color:var(--ink-muted);">Evaluation in progress</span>`}}</div>
       </div>`;
-  }}).join("");
+  }}).join("") + `</div>`;
 }}
 
 function focusParetoNode(idx) {{
