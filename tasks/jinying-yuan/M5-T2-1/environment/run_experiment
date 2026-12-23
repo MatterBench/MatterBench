@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Health probe and JSONL helper bridging probe_interactive to query_assay."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from query_assay import _raw_query, _raw_status, query_assay
+
+
+def _dispatch(obj):
+    if not isinstance(obj, dict):
+        return {"error": "invalid_request"}
+    if obj.get("action") == "status":
+        return _raw_status()
+    if "candidate_id" in obj:
+        return _raw_query(str(obj["candidate_id"]))
+    return query_assay(obj.get("assay"), obj.get("polymer"), obj.get("concentration"))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--status", action="store_true")
+    ap.add_argument("--json", nargs="?")
+    args = ap.parse_args()
+    if args.status:
+        print(json.dumps(_raw_status(), ensure_ascii=False))
+        return 0
+    for line in ([args.json] if args.json is not None else sys.stdin):
+        if line.strip():
+            print(json.dumps(_dispatch(json.loads(line)), ensure_ascii=False), flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
