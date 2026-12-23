@@ -19,6 +19,9 @@ def compute_dir_digest(task_dir: pathlib.Path) -> str:
     for p in sorted(task_dir.rglob("*")):
         if not p.is_file():
             continue
+        rel_parts = p.relative_to(task_dir).parts
+        if rel_parts and rel_parts[0] == "agent_trajectories":
+            continue
         rel = p.relative_to(task_dir).as_posix()
         h.update(rel.encode("utf-8") + b"\0")
         with p.open("rb") as f:
