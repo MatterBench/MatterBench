@@ -95,7 +95,8 @@ def sort_task_key(task_id: str) -> tuple[int, int, int]:
 
 
 def build_state(csv_path: pathlib.Path, raw_state_path: pathlib.Path) -> dict:
-    rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
+    with csv_path.open(encoding="utf-8-sig", newline="") as source:
+        rows = list(csv.DictReader(source))
     assert len(rows) == 126, f"Expected 126 rows, got {len(rows)}"
     raw = json.loads(raw_state_path.read_text(encoding="utf-8"))
 
