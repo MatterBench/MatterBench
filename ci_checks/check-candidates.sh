@@ -33,8 +33,8 @@ for cdir in "$ROOT"/candidates/*/*; do
   fi
 done
 
-if [ "$COUNT" -ne 49 ]; then
-  echo "EXPECTED 49 UNFINALIZED CANDIDATE DIRECTORIES, FOUND $COUNT" >&2
+if [ "$COUNT" -ne 25 ]; then
+  echo "EXPECTED 25 UNFINALIZED CANDIDATE DIRECTORIES, FOUND $COUNT" >&2
   FAIL=1
 fi
 if [ "$FAIL" -ne 0 ]; then
